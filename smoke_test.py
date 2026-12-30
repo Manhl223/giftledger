@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 MOCK_PORT = 18765
 AGENT_PORT = 18080
+AGENT2_PORT = 18081
+
+
+def free_ports(n):
+    """Reserve n free localhost TCP ports so parallel test runs cannot collide."""
+    socks, ports = [], []
+    for _ in range(n):
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        socks.append(s)
+        ports.append(s.getsockname()[1])
+    for s in socks:
+        s.close()
+    return ports
 
 _checks = 0
 _fails = 0
@@ -78,6 +93,8 @@ CUSTOM = ("# budget: 50\n"
 
 
 def main():
+    global MOCK_PORT, AGENT_PORT, AGENT2_PORT
+    MOCK_PORT, AGENT_PORT, AGENT2_PORT = free_ports(3)
     tmp = tempfile.mkdtemp(prefix="giftledger-smoke-")
     procs = []
     try:
@@ -204,11 +221,11 @@ def main():
         env2["GIFT_GATEWAY_ROOT"] = "http://127.0.0.1:1/v1/gateway"
         env2["GIFT_STATE_PATH"] = os.path.join(tmp, "state2.json")
         env2["GIFT_DATA_DIR"] = os.path.join(tmp, "data2")
-        env2["GIFT_PORT"] = str(AGENT_PORT + 1)
+        env2["GIFT_PORT"] = str(AGENT2_PORT)
         procs.append(subprocess.Popen([PY, "-u", os.path.join(HERE, "agent.py")],
                                       cwd=HERE, env=env2,
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-        base2 = "http://127.0.0.1:%d" % (AGENT_PORT + 1)
+        base2 = "http://127.0.0.1:%d" % AGENT2_PORT
         check("agent2 healthz", wait_up(base2 + "/healthz"))
         code, res5 = post_json(base2 + "/api/run")
         check("no gateway: run ok, FX marked failed",
