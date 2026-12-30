@@ -382,6 +382,7 @@ def page_state() -> dict:
         "error": st.get("error"),
         "log": st.get("log") or list(_LOG_TAIL)[-30:],
         "list_text": current_list_text(),
+        "history": (st.get("history") or [])[-10:],
     }
 
 
