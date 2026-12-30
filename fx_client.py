@@ -36,10 +36,12 @@ class FxError(Exception):
 
 
 def _get(url: str, timeout: float, retries: int = 1) -> bytes:
-    """GET through the gateway.  One retry on network errors / 5xx."""
+    """GET through the gateway. Retries 5xx/408/429 and network errors only."""
+    import time
     last = None
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+        delay = 0.5
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
@@ -50,14 +52,21 @@ def _get(url: str, timeout: float, retries: int = 1) -> bytes:
             except Exception:
                 pass
             last = "HTTP %s %s" % (e.code, body[:160].decode("utf-8", "replace"))
-            if e.code >= 500 and attempt < retries:
-                continue
-            break
-        except Exception as e:  # URLError, timeout, reset...
+            if e.code < 500 and e.code not in (408, 429):
+                break
+            try:
+                ra = e.headers.get("Retry-After") if e.headers else None
+                if ra is not None:
+                    val = float(ra)
+                    if 0 <= val <= 2:
+                        delay = val
+            except (TypeError, ValueError):
+                pass
+        except (urllib.error.URLError, OSError) as e:
             last = str(e)
-            if attempt < retries:
-                continue
+        if attempt >= retries:
             break
+        time.sleep(delay)
     raise FxError("exchange-rate call failed: %s" % last)
 
 
@@ -74,15 +83,27 @@ def discover_fx_base(root: str | None = None) -> str:
         raise FxNotAvailable("gateway list unreachable: %s" % e)
     if not isinstance(data, dict):
         raise FxNotAvailable("gateway list answered with an unexpected body")
-    for c in data.get("connections") or []:
-        if not isinstance(c, dict):
-            continue
-        if str(c.get("provider", "")).lower() != "custom_api":
-            continue
-        url = c.get("gateway_base_url")
-        if url:
-            return str(url).rstrip("/")
-    raise FxNotAvailable("exchange-rate connector (custom_api) is not connected for this Sprite")
+    cands = [c for c in (data.get("connections") or [])
+             if isinstance(c, dict) and str(c.get("provider", "")).lower() == "custom_api"
+             and c.get("gateway_base_url")]
+    wanted = (os.environ.get("GIFT_FX_CONNECTION_ID") or "").strip()
+    if wanted:
+        hit = next((c for c in cands if str(c.get("id", "")) == wanted), None)
+        if hit is None:
+            raise FxNotAvailable("GIFT_FX_CONNECTION_ID %r matched no custom_api connector" % wanted)
+        return str(hit["gateway_base_url"]).rstrip("/")
+
+    def _fx(c):
+        hay = " ".join(str(c.get(k) or "") for k in
+                       ("usage_snippet", "gateway_base_url", "provider_info")).lower()
+        return any(t in hay for t in ("er-api", "exchange", "fx"))
+
+    marked = [c for c in cands if _fx(c)]
+    if len(marked) == 1 or (not marked and len(cands) == 1):
+        return str((marked or cands)[0]["gateway_base_url"]).rstrip("/")
+    if not cands:
+        raise FxNotAvailable("exchange-rate connector (custom_api) is not connected for this Sprite")
+    raise FxNotAvailable("multiple custom_api connectors - set GIFT_FX_GATEWAY_BASE_URL")
 
 
 def fetch_rate(base: str | None = None, quote: str | None = None,

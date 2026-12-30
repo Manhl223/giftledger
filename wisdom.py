@@ -6,6 +6,7 @@ never depends on an external service to say something useful.
 from __future__ import annotations
 
 import hashlib
+import math
 
 GIFT_IDEAS = (
     "books",
@@ -22,20 +23,30 @@ def _gift_for(name: str) -> str:
     return GIFT_IDEAS[int.from_bytes(h[:4], "big") % len(GIFT_IDEAS)]
 
 
-def _money(x) -> str:
+def _num(x, default=0.0):
     try:
-        return "${:,.2f}".format(float(x))
+        v = float(x)
     except (TypeError, ValueError):
-        return "$0.00"
+        return default
+    return v if math.isfinite(v) else default
+
+
+def _money(x) -> str:
+    v = _num(x)
+    return ("-" if v < 0 else "") + "${:,.2f}".format(abs(v))
 
 
 def build(summary: dict) -> dict:
     """Return {"one_liner": str, "suggestions": [{recipient,gift,why}], "source": "rules"}."""
-    s = summary or {}
-    budget = float(s.get("budget") or 0)
-    spent = float(s.get("spent") or 0)
-    left = float(s.get("remaining") or 0)
-    ideas = [i for i in (s.get("ideas") or []) if isinstance(i, dict)]
+    s = summary if isinstance(summary, dict) else {}
+    budget = _num(s.get("budget"))
+    spent = _num(s.get("spent"))
+    left = _num(s.get("remaining"), None)
+    if left is None:
+        left = budget - spent
+    raw_ideas = s.get("ideas")
+    ideas = [i for i in (raw_ideas if isinstance(raw_ideas, (list, tuple)) else [])
+             if isinstance(i, dict) and str(i.get("recipient") or "").strip()]
 
     if budget <= 0:
         line = "No budget set - pick the cheapest meaningful gift."
@@ -50,29 +61,33 @@ def build(summary: dict) -> dict:
 
     ordered = sorted(
         ideas,
-        key=lambda i: (float(i.get("price") or 0), str(i.get("recipient", "")), str(i.get("gift", ""))),
+        key=lambda i: (_num(i.get("price")), str(i.get("recipient") or "").strip(),
+                       str(i.get("gift") or "").strip()),
     )
     suggestions = []
     for i in ordered[:3]:
         who = str(i.get("recipient") or "").strip()
-        if not who:
-            continue
         gift = str(i.get("gift") or "").strip() or _gift_for(who)
-        price = float(i.get("price") or 0)
+        price = _num(i.get("price"))
         if left >= price:
-            why = _money(price) + " - fits in what is left"
+            why = "%s - leaves %s of %s" % (_money(price), _money(left - price), _money(left))
         else:
-            why = _money(price) + " - needs a little budget juggling"
+            why = "%s - %s over the %s left" % (_money(price), _money(price - left), _money(left))
         suggestions.append({"recipient": who, "gift": gift, "why": why})
 
-    if not suggestions and s.get("people"):
-        for p in s["people"][:3]:
+    people = s.get("people")
+    if not suggestions and isinstance(people, (list, tuple)):
+        for p in people:
+            if not isinstance(p, dict):
+                continue
             who = str(p.get("recipient") or "").strip()
             if who and not p.get("ideas"):
                 suggestions.append({
                     "recipient": who,
                     "gift": _gift_for(who),
-                    "why": "already sorted? then this is just extra credit",
+                    "why": "No gift idea yet - one to get you started",
                 })
+                if len(suggestions) >= 3:
+                    break
 
     return {"one_liner": line, "suggestions": suggestions[:3], "source": "rules"}

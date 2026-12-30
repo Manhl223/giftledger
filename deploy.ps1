@@ -1,21 +1,29 @@
-# deploy.ps1 - push the GiftLedger v2 files to the Fly Sprite and restart the service.
+# deploy.ps1 - push the GiftLedger runtime files to the Fly Sprite and restart the service.
 # Run: powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy.ps1
 $ErrorActionPreference = "Stop"
 $fly  = Join-Path $env:USERPROFILE ".fly\bin\flyctl.exe"
-$proj = $PSScriptRoot
 $base = "https://giftledger-casol.sprites.app"
 
-& $fly sprites exec -o personal -s giftledger -- mkdir -p /home/sprite/giftledger/data
-foreach ($f in "agent.py", "ledger.py", "ui.py", "fx_client.py", "wisdom.py") {
-    & $fly sprites file push -o personal -s giftledger -p (Join-Path $proj $f) "/home/sprite/giftledger/$f" | Out-Null
+function Fly {
+    & $fly @args
+    if ($LASTEXITCODE) { throw "flyctl failed: $args" }
 }
-& $fly sprites services restart -o personal -s giftledger http
-Start-Sleep -Seconds 3
 
-"--- healthz ---"
-curl.exe -sS -m 60 "$base/healthz"
-"`n--- status ---"
-curl.exe -sS -m 60 "$base/api/status"
-"`n--- run ---"
-curl.exe -sS -m 90 -X POST "$base/api/run"
-"`n"
+Fly sprites exec -o personal -s giftledger -- mkdir -p /home/sprite/giftledger/data
+foreach ($f in "agent.py", "ledger.py", "ui.py", "fx_client.py", "wisdom.py") {
+    Fly sprites file push -o personal -s giftledger -p (Join-Path $PSScriptRoot $f) "/home/sprite/giftledger/$f"
+}
+Fly sprites services restart -o personal -s giftledger http
+
+$ok = $false
+for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+    try { $ok = (iwr -UseBasicParsing "$base/healthz" -TimeoutSec 5).Content.Trim() -eq "ok" } catch { }
+    if (-not $ok) { Start-Sleep -Seconds 2 }
+}
+if (-not $ok) { throw "healthz failed" }
+
+$s = (iwr -UseBasicParsing "$base/api/status" -TimeoutSec 60).Content | ConvertFrom-Json
+if ($s.agent -ne "GiftLedger") { throw "status check failed" }
+$r = (iwr -UseBasicParsing -Method Post "$base/api/run" -TimeoutSec 90).Content | ConvertFrom-Json
+if (-not $r.ok) { throw "run failed: $($r.error)" }
+"healthz=ok status=ok run=ok"

@@ -7,8 +7,10 @@ dicts plus the two ledger files the agent writes on the Sprite
 from __future__ import annotations
 
 import csv
+import html
 import io
 import json
+import math
 import re
 from collections import OrderedDict
 
@@ -76,7 +78,9 @@ def parse_gift_list(text: str):
             m = re.search(r"budget\s*[:=]\s*\$?\s*(-?[\d,]+(?:\.\d+)?)", joined, re.I)
             if m:
                 val = round(float(m.group(1).replace(",", "")), 2)
-                if val < 0:
+                if not math.isfinite(val):
+                    warnings.append("line %d: out-of-range budget ignored" % lineno)
+                elif val < 0:
                     warnings.append("line %d: negative budget ignored" % lineno)
                 elif budget is None:
                     budget = val
@@ -93,6 +97,9 @@ def parse_gift_list(text: str):
         if status_s and status_s.strip().lower() not in _STATUS_ALIASES:
             warnings.append("line %d: unknown status %r -> idea" % (lineno, status_s.strip()))
         price = _clean_price(price_s)
+        if not math.isfinite(price):
+            warnings.append("line %d: non-finite price for %s ignored" % (lineno, gift or who))
+            price = 0.0
         if price < 0:
             warnings.append("line %d: negative price for %s ignored" % (lineno, gift or who))
             price = 0.0
@@ -127,7 +134,10 @@ def analyze(text: str) -> dict:
     spent = round(sum(r["price"] for r in rows if r["status"] in DONE), 2)
     planned = round(sum(r["price"] for r in rows), 2)
     remaining = round(budget - spent, 2)
-    pct = 0 if budget <= 0 else max(0, min(100, int(round(spent / budget * 100))))
+    if budget <= 0 or not (math.isfinite(budget) and math.isfinite(spent)):
+        pct = 0
+    else:
+        pct = max(0, min(100, int(round(spent / budget * 100))))
     counts = {s: sum(1 for r in rows if r["status"] == s) for s in STATUSES}
     ideas = [
         {"recipient": r["recipient"], "gift": r["gift"], "price": r["price"]}
@@ -156,8 +166,27 @@ def _bar(pct: int, width: int = 20) -> str:
 
 def _md(text) -> str:
     """Make a value safe for a markdown table cell / line."""
-    return (str(text).replace("\\", "\\\\").replace("|", "\\|")
+    s = html.escape(str(text), quote=True)
+    return (s.replace("\\", "\\\\").replace("|", "\\|")
             .replace("\r", " ").replace("\n", " ").strip())
+
+
+def _usd(v) -> str:
+    """USD formatting with the sign before the symbol: $12.34 / -$12.34."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = 0.0
+    return ("-" if v < 0 else "") + "$" + "{:,.2f}".format(abs(v))
+
+
+def _cad(v) -> str:
+    """Canadian-dollar formatting: CA$12.34 / -CA$12.34."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = 0.0
+    return ("-" if v < 0 else "") + "CA$" + "{:,.2f}".format(abs(v))
 
 
 def render_markdown(s: dict, when: str, fx: dict | None = None, wisdom: dict | None = None) -> str:
@@ -170,8 +199,8 @@ def render_markdown(s: dict, when: str, fx: dict | None = None, wisdom: dict | N
     if s["over_budget"]:
         out.append("**OVER BUDGET by $%.2f - ho ho ho, slow down.**" % (s["spent"] - s["budget"]))
         out.append("")
-    out.append("Budget: $%.2f  |  Spent: $%.2f  |  Left: $%.2f  |  Progress: %d%%" % (
-        s["budget"], s["spent"], s["remaining"], s["progress_pct"]))
+    out.append("Budget: %s  |  Spent: %s  |  Left: %s  |  Progress: %d%%" % (
+        _usd(s["budget"]), _usd(s["spent"]), _usd(s["remaining"]), s["progress_pct"]))
     out.append("")
     out.append("`%s %d%%`" % (_bar(s["progress_pct"]), s["progress_pct"]))
     out.append("")
@@ -195,13 +224,20 @@ def render_markdown(s: dict, when: str, fx: dict | None = None, wisdom: dict | N
     if fx and fx.get("rate"):
         out.append("## Loonie lens")
         out.append("")
-        out.append("1 %s = %.4f %s (%s)" % (fx.get("base", "USD"), fx["rate"], fx.get("quote", "CAD"),
-                                             fx.get("updated") or "rate date unknown"))
+        out.append("1 %s = %.4f %s (%s)" % (_md(fx.get("base") or "USD"), fx["rate"],
+                                             _md(fx.get("quote") or "CAD"),
+                                             _md(fx.get("updated") or "rate date unknown")))
         out.append("")
-        out.append("- Budget: CA$%.2f | Spent: CA$%.2f | Left: CA$%.2f" % (
-            s["budget"] * fx["rate"], s["spent"] * fx["rate"], s["remaining"] * fx["rate"]))
+        out.append("- Budget: %s | Spent: %s | Left: %s" % (
+            _cad(s["budget"] * fx["rate"]), _cad(s["spent"] * fx["rate"]),
+            _cad(s["remaining"] * fx["rate"])))
         if not fx.get("ok", True):
             out.append("- _(cached rate - the exchange-rate connector was unreachable on the last run)_")
+        out.append("")
+    elif fx:
+        out.append("## Loonie lens")
+        out.append("")
+        out.append("_(exchange rate unavailable - %s)_" % _md(fx.get("error") or "unknown error"))
         out.append("")
     if wisdom:
         out.append("## Elf Wisdom")
@@ -226,6 +262,17 @@ def render_markdown(s: dict, when: str, fx: dict | None = None, wisdom: dict | N
     return "\n".join(out)
 
 
+def json_safe(v):
+    """Deep copy with any non-finite float (NaN, +-inf) replaced by None."""
+    if isinstance(v, float):
+        return v if math.isfinite(v) else None
+    if isinstance(v, dict):
+        return {k: json_safe(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [json_safe(x) for x in v]
+    return v
+
+
 def render_json(s: dict, when: str, fx: dict | None = None, wisdom: dict | None = None) -> str:
     """The machine-readable ledger written to data/gift-ledger.json."""
     doc = dict(s)
@@ -235,4 +282,7 @@ def render_json(s: dict, when: str, fx: dict | None = None, wisdom: dict | None 
         doc["fx"] = fx
     if wisdom:
         doc["wisdom"] = wisdom
-    return json.dumps(doc, indent=2, sort_keys=True) + "\n"
+    try:
+        return json.dumps(doc, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    except (ValueError, TypeError):
+        return json.dumps(json_safe(doc), indent=2, sort_keys=True, allow_nan=False) + "\n"

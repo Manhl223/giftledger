@@ -118,33 +118,56 @@ _JS = r"""
   var f = document.getElementById('runform');
   var b = document.getElementById('runbtn');
   if(f && b){
+    var rm = document.getElementById('runmsg');
+    if(!rm){ rm = document.createElement('p'); rm.id = 'runmsg'; rm.setAttribute('role', 'status');
+      f.parentNode.insertBefore(rm, f.nextSibling); }
     f.addEventListener('submit', function(e){
       e.preventDefault();
       b.disabled = true;
       b.textContent = 'Elves at work...';
-      fetch('/api/run', {method:'POST'}).then(function(r){ return r.json(); })
-        .then(function(d){
-          if(d && d.busy){ b.textContent = 'Elves are already busy...'; setTimeout(function(){ window.location.reload(); }, 1200); }
-          else { window.location.reload(); }
-        })
-        .catch(function(){ window.location.reload(); });
+      if(rm) rm.textContent = '';
+      fetch('/api/run', {method:'POST'}).then(function(r){
+        return r.json().then(function(d){ return {ok: r.ok && !!d && d.ok === true, d: d || {}, status: r.status}; },
+                             function(){ return {ok: false, d: {}, status: r.status}; });
+      }).then(function(res){
+        if(res.d && res.d.busy){ b.textContent = 'Elves are already busy...';
+          if(rm) rm.textContent = 'An elf check is already running - reloading in a moment.';
+          setTimeout(function(){ window.location.reload(); }, 1500); return; }
+        if(!res.ok) throw new Error((res.d && res.d.error) || ('server answered HTTP ' + res.status));
+        window.location.reload();
+      }).catch(function(err){
+        b.disabled = false; b.textContent = 'Summon the elves \uD83C\uDF81';
+        if(rm) rm.textContent = 'Run failed: ' + (err && err.message ? err.message : err) + '. Try again.';
+      });
     });
   }
   var t = document.getElementById('listtext'), m = document.getElementById('listmsg'),
-      sb = document.getElementById('listsave');
+      sb = document.getElementById('listsave'), bc = document.getElementById('listbytes'),
+      dirty = false, enc = window.TextEncoder ? new TextEncoder() : null, MAX = 8192;
   if(t && sb){
+    var bytes = function(){ return enc ? enc.encode(t.value).length : t.value.length; };
+    var refresh = function(){
+      var n = bytes();
+      if(bc) bc.textContent = n + ' / ' + MAX + ' bytes' + (n > MAX ? ' - over by ' + (n - MAX) : '');
+      sb.disabled = n > MAX;
+    };
+    t.addEventListener('input', function(){ dirty = true; refresh(); });
+    refresh();
     sb.addEventListener('click', function(){
+      if(bytes() > MAX){ refresh(); return; }
       sb.disabled = true; sb.textContent = 'Saving...';
       fetch('/api/list', {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:t.value})
-        .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+        .then(function(r){ return r.json().then(function(d){ return {ok:r.ok && !!d && d.ok === true, d:d || {}, status:r.status}; },
+                                                   function(){ return {ok:false, d:{}, status:r.status}; }); })
         .then(function(res){
-          if(!res.ok || !res.d.ok){ throw new Error((res.d && res.d.error) || 'save failed'); }
-          window.location.reload();
+          if(!res.ok) throw new Error((res.d && res.d.error) || ('server answered HTTP ' + res.status));
+          dirty = false; window.location.reload();
         })
-        .catch(function(err){ sb.disabled=false; sb.textContent='Save the list';
+        .catch(function(err){ sb.textContent = 'Save the list'; refresh();
           if(m){ m.textContent = 'Could not save: ' + (err && err.message ? err.message : err); } });
     });
   }
+  window.addEventListener('beforeunload', function(e){ if(t && dirty){ e.preventDefault(); e.returnValue = ''; } });
 })();
 """
 
@@ -152,7 +175,19 @@ _LIGHTS = "".join("<i></i>" for _ in range(15))
 
 
 def _money(x: float) -> str:
-    return "${:,.2f}".format(float(x))
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        v = 0.0
+    return ("-" if v < 0 else "") + "${:,.2f}".format(abs(v))
+
+
+def _cad(x) -> str:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        v = 0.0
+    return ("-" if v < 0 else "") + "CA${:,.2f}".format(abs(v))
 
 
 def _e(s) -> str:
@@ -198,9 +233,9 @@ def _totals_panel(s: dict, fx=None) -> str:
         try:
             r = float(fx["rate"])
             extra = _loonie_line(fx)
-            extra += ('<p class="barnote">In loonies: budget <b>CA$%s</b> &middot; spent <b>CA$%s</b> '
-                      '&middot; left <b>CA$%s</b></p>'
-                      % (_money(s["budget"] * r), _money(s["spent"] * r), _money(s["remaining"] * r)))
+            extra += ('<p class="barnote">In loonies: budget <b>%s</b> &middot; spent <b>%s</b> '
+                      '&middot; left <b>%s</b></p>'
+                      % (_cad(s["budget"] * r), _cad(s["spent"] * r), _cad(s["remaining"] * r)))
         except (TypeError, ValueError):
             extra = ""
     return f"""
@@ -300,6 +335,7 @@ def _editor_panel(list_text: str) -> str:
     autocomplete="off" aria-describedby="listhelp listmsg">%s</textarea>
   <p id="listmsg" class="muted" role="status"></p>
   <button id="listsave" type="button">Save the list</button>
+  <span id="listbytes" class="muted"></span>
 </section>""" % _e(list_text)
 
 

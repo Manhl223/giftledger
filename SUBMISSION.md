@@ -1,7 +1,7 @@
 # SUBMISSION.md — Hack-mas form answers
 
 Form: https://docs.google.com/forms/d/e/1FAIpQLSfyfa0GMCBakU0rt54H54aFKYaVroS7R0yL96fNtbItREuRxg/viewform
-Deadline: 11:59 PM Pacific, Friday January 1, 2027 = **03:00 EST, Saturday January 2, 2027**.
+Deadline: 11:59 PM Pacific, Friday January 1, 2027 = **02:59 EST, Saturday January 2, 2027**.
 
 | Field | Answer |
 |---|---|
@@ -21,6 +21,6 @@ Deadline: 11:59 PM Pacific, Friday January 1, 2027 = **03:00 EST, Saturday Janua
 - [ ] Replace the `<...>` placeholders (name, email, repo URL, post URL)
 - [ ] Public GitHub repo pushed — no `.secrets/`, `state.json`, `data/`
 - [ ] Live demo loads; `/files/gift-ledger.md` and `.json` resolve
-- [ ] Post is public and tagged @flydotio (X and/or LinkedIn)
+- [ ] Post is public and tagged @flydotio (X, Bluesky, LinkedIn, or Reddit)
 - [ ] Connector answer reads: Custom API connector (exchange rates via open.er-api.com)
 - [ ] Form submitted + confirmation screenshot

@@ -32,9 +32,9 @@ Live: https://giftledger-casol.sprites.app
 
 > For Fly.io Hack-mas 2026 I built GiftLedger — a tacky-sweater gift ledger on a @flydotio Sprite. Edit gift-list.csv in the dashboard and hit "Summon the elves": out come budget/spent/left and per-person cards, a wry Elf Wisdom line with next-gift picks, and a Loonie lens that converts totals to CAD via a Fly Sprites Custom API connector at the live rate. It writes gift-ledger.md and .json. Stdlib Python, no credentials on the Sprite. https://giftledger-casol.sprites.app
 
-**Bluesky**:
+**Bluesky** (Fly's Bluesky handle is @fly.io):
 
-> GiftLedger, my Hack-mas toy: a tacky-sweater gift ledger on a Fly Sprite. Edit gift-list.csv, hit Summon the elves → budget/spent/left, per-person cards, Elf Wisdom picks, and a Loonie lens that converts totals to CAD via a live-rate Custom API connector. https://giftledger-casol.sprites.app @flydotio
+> GiftLedger, my Hack-mas toy: a tacky-sweater gift ledger on a Fly Sprite. Edit gift-list.csv, hit Summon the elves → budget/spent/left, per-person cards, Elf Wisdom picks, and a Loonie lens converting totals to CAD via a live-rate Custom API connector. https://giftledger-casol.sprites.app @fly.io
 
 **Reddit — r/SideProject** (Reddit does not resolve @flydotio; keep the tag as text):
 

@@ -29,7 +29,11 @@ recipient,gift,price,status
 Mom,Wool scarf,35,bought
 Mom,Tea sampler,18,idea
 Dad,Greenhouse book,24,wrapped
+Dad,Socks (the good ones),12,bought
+Sister,Headphones,79,bought
+Sister,Candle,14,idea
 Friend,Steam gift card,25,given
+Friend,Board game,32,idea
 ```
 
 - `# budget: 300` sets the budget (default `$100`).
@@ -123,8 +127,10 @@ Then create a **Custom API** connector (Connectors → Add connector) with base
 Sprite access. Open the Sprite URL and press **Summon the elves**.
 
 Env knobs (optional): `GIFT_PORT` (8080), `GIFT_DATA_DIR` (`data` beside the
-code), `GIFT_STATE_PATH` (`state.json`), `GIFT_FX_BASE`/`GIFT_FX_QUOTE`
-(USD/CAD), `GIFT_FX_GATEWAY_BASE_URL`, `GIFT_GATEWAY_ROOT`.
+code), `GIFT_STATE_PATH` (`state.json` beside the code), `GIFT_MAX_LIST_BYTES`
+(8192), `GIFT_FX_TIMEOUT` (8.0 s), `GIFT_FX_BASE`/`GIFT_FX_QUOTE` (USD/CAD),
+`GIFT_FX_GATEWAY_BASE_URL` (skips `/v1/gateway/list` discovery),
+`GIFT_FX_CONNECTION_ID`, `GIFT_GATEWAY_ROOT` (`http://sprite.internal/v1/gateway`).
 
 ---
 

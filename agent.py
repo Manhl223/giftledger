@@ -146,7 +146,7 @@ def _coerce_state(st: dict) -> dict:
         base.update(st)
     try:
         base["runs"] = int(base.get("runs") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         base["runs"] = 0
     if not isinstance(base.get("log"), list):
         base["log"] = []
@@ -186,6 +186,11 @@ def save_state(st: dict) -> None:
 #  the gift list on disk
 # --------------------------------------------------------------------------- #
 
+def _norm_list_text(text: str) -> str:
+    """Normalise BOM and line endings for a gift list."""
+    return text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _has_csv_header(text: str) -> bool:
     for line in text.splitlines():
         s = line.strip()
@@ -204,13 +209,15 @@ def validate_list(text: str):
         return False, "the list is empty", 0, 0.0
     if len(text.encode("utf-8", "replace")) > MAX_LIST_BYTES:
         return False, "list too large (max %d bytes)" % MAX_LIST_BYTES, 0, 0.0
-    rows, budget, _warnings = ledger.parse_gift_list(text)
-    if not rows:
-        return False, "no gift rows found - need lines like: recipient,gift,price,status", 0, 0.0
+    norm = _norm_list_text(text)
+    rows, budget, _warnings = ledger.parse_gift_list(norm)
+    header = _has_csv_header(norm)
     if len(rows) > 500:
         return False, "too many rows (max 500)", 0, 0.0
+    if not rows and not header:
+        return False, "no gift rows found - need lines like: recipient,gift,price,status", 0, 0.0
     priced = any(float(r.get("price") or 0) > 0 for r in rows)
-    if not priced and not _has_csv_header(text):
+    if not priced and not header:
         return False, "no priced gifts found - need lines like: recipient,gift,price,status", 0, 0.0
     return True, "", len(rows), budget
 
@@ -220,7 +227,7 @@ def save_list(text: str, st: dict | None = None):
     ok, msg, n, budget = validate_list(text)
     if not ok:
         return False, msg, n, budget
-    _write_text(LIST_PATH, text.replace("\r\n", "\n"))
+    _write_text(LIST_PATH, _norm_list_text(text))
     return True, "", n, budget
 
 
@@ -241,7 +248,9 @@ def current_list_text() -> str:
 
 def _fetch_fx(st: dict) -> dict:
     """One exchange-rate read through the custom_api connector; never raises."""
-    old = st.get("fx") if isinstance(st.get("fx"), dict) else {}
+    old = st.get("fx")
+    want_base = fx_client.DEFAULT_BASE.upper()
+    want_quote = fx_client.DEFAULT_QUOTE.upper()
     try:
         fresh = fx_client.fetch_rate()
         fx = {
@@ -252,7 +261,11 @@ def _fetch_fx(st: dict) -> dict:
             fx["base"], fx["rate"], fx["quote"], fx["updated"] or "rate date unknown"))
         return fx
     except Exception as e:  # noqa: BLE001 - the rate is a bonus, never fatal
-        if isinstance(old.get("rate"), (int, float)):
+        rate = old.get("rate") if isinstance(old, dict) else None
+        if (isinstance(rate, (int, float)) and not isinstance(rate, bool)
+                and 0 < rate < float("inf")
+                and old.get("quote") == want_quote
+                and str(old.get("base") or "").upper() == want_base):
             fx = dict(old)
             fx["ok"] = False
             _log_into(st, "loonie lens unreachable (%s) - keeping the cached rate" % e)
@@ -423,7 +436,11 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
     def _json(self, code: int, obj) -> None:
-        self._send(code, json.dumps(obj).encode("utf-8"), "application/json; charset=utf-8")
+        try:
+            body = json.dumps(obj, allow_nan=False)
+        except (ValueError, TypeError):
+            body = json.dumps(ledger.json_safe(obj), allow_nan=False)
+        self._send(code, body.encode("utf-8"), "application/json; charset=utf-8")
 
     def _html(self, code: int, text: str) -> None:
         self._send(code, text.encode("utf-8"), "text/html; charset=utf-8")
@@ -514,10 +531,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not ok:
                     self._json(400, {"ok": False, "error": msg})
                     return
-                st = load_state()
-                st["list_hash"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
-                _log_into(st, "list saved: %d row(s), budget $%.2f" % (rows, budget))
-                save_state(st)
+                _log("list saved: %d row(s), budget $%.2f" % (rows, budget))
                 self._json(200, {"ok": True, "rows": rows, "budget": budget})
                 return
 
