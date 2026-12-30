@@ -18,4 +18,4 @@ Live: https://giftledger-casol.sprites.app
    > Thanks for testing, @TESTER! Rate question: if the feed drops, GiftLedger keeps the last cached rate and labels it cached; no cache → USD-only ledger, still written. https://giftledger-casol.sprites.app
 
 6. **Last call** (Hack-mas closes before midnight PST, Friday, Jan 1, 2027)
-   > Last call: Fly.io Hack-mas closes before midnight PST Friday, Jan 1. GiftLedger — tacky-sweater gift ledger on a @flydotio Sprite, live Loonie lens, zero credentials — is in. https://giftledger-casol.sprites.app
+   > Last call: Fly.io Hack-mas closes before midnight PST Friday, Jan 1. GiftLedger — tacky-sweater gift ledger on a @flydotio Sprite, live Loonie lens, zero credentials on it — is in. https://giftledger-casol.sprites.app

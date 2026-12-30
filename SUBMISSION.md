@@ -18,7 +18,7 @@ Deadline: 11:59 PM Pacific, Friday January 1, 2027 = **02:59 EST, Saturday Janua
 
 ## Checklist before submitting
 
-- [ ] Replace the `<...>` placeholders (name, email, repo URL, post URL)
+- [ ] Replace the `<...>` placeholders (name, email, Fly.io email, post URL)
 - [ ] Public GitHub repo pushed — no `.secrets/`, `state.json`, `data/`
 - [ ] Live demo loads; `/files/gift-ledger.md` and `.json` resolve
 - [ ] Post is public and tagged @flydotio (X, Bluesky, LinkedIn, or Reddit)
