@@ -9,12 +9,12 @@ Deadline: 11:59 PM Pacific, Friday January 1, 2027 = **02:59 EST, Saturday Janua
 | Email address* | `required: <operator email>` |
 | The email on your Fly.io account, if different | `required: <fly.io account email>` |
 | What is your agent called?* | GiftLedger |
-| What does your agent do?* | GiftLedger keeps a holiday gift ledger on a Fly Sprite: edit gift-list.csv right in the dashboard, hit "Summon the elves", and get budget / spent / left, per-recipient cards, deterministic Elf Wisdom picks, and a "Loonie lens" that converts the totals to CAD at a live USD→CAD rate from a Fly Sprites Custom API connector — plus gift-ledger.md and gift-ledger.json at /files/. |
+| What does your agent do?* | GiftLedger is a gift ledger on a Fly Sprite: edit gift-list.csv in the dashboard and hit Summon the elves for budget/spent/left, per-person cards, and deterministic Elf Wisdom picks. A Loonie lens converts totals to CAD at the live rate via the Custom API connector (open.er-api.com). |
 | Which Sprites connector (or connectors) did you use?* | Custom API connector (exchange rates via open.er-api.com) |
 | Link to your code (public GitHub repo)* | https://github.com/Manhl223/giftledger |
 | Link to your demo (the public URL your agent serves)* | https://giftledger-casol.sprites.app |
 | Link to your post on X, Bluesky, LinkedIn, or Reddit (the one where you tagged @flydotio)* | `required: <post URL>` |
-| Anything else you'd like the judges to know? | One Fly Sprite, Python stdlib only, zero credentials on the Sprite: the exchange-rate call goes through the Sprites gateway and the Custom API connector. Ledger math and Elf Wisdom are deterministic; the Loonie lens caches the last rate and keeps working if the feed is down. 32-check local smoke test, no dependencies. |
+| Anything else you'd like the judges to know? | One Sprite, stdlib Python, zero credentials stored: the rate rides the Sprites gateway and the Custom API connector. Deterministic ledger and Elf Wisdom; the Loonie lens caches the last rate if the feed drops. 32-check smoke test, no dependencies. https://giftledger-casol.sprites.app |
 
 ## Checklist before submitting
 

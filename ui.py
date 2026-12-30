@@ -37,6 +37,12 @@ header,.marquee,.wrap,footer,.knit,.lights{position:relative;z-index:2}
 padding:16px 18px;margin:16px 0;box-shadow:0 7px 0 rgba(0,0,0,.28)}
 .panel h2{margin:0 0 10px;font-size:22px;color:var(--cranberry)}
 details.panel summary{cursor:pointer;font-size:19px;font-weight:bold;color:var(--cranberry)}
+.steps{margin:6px 0 10px;padding-left:26px}
+.steps li{margin:4px 0;font-size:16px}
+details.help{margin:6px 0 10px;background:#fff;border:2px dashed var(--holly);
+border-radius:10px;padding:8px 12px}
+details.help summary{cursor:pointer;font-weight:bold;color:var(--holly)}
+details.help p{margin:6px 0;font-size:14px}
 .stat{flex:1 1 150px;background:#fff;border:3px solid var(--holly);border-radius:12px;
 padding:8px 12px;text-align:center}
 .stats{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
@@ -266,7 +272,7 @@ def _cards_panel(s: dict) -> str:
                ("all wrapped - nice!" if p["ideas"] == 0 else "%d still an idea - no pressure" % p["ideas"]))
         )
     if not cards:
-        cards.append('<p class="muted">Nobody on the list yet. Edit the list below and summon the elves.</p>')
+        cards.append('<p class="muted">No one on the nice list yet. Add a name below.</p>')
     return """
 <section class="panel" id="people">
   <h2>Nice list, naughty budget</h2>
@@ -279,7 +285,7 @@ def _ideas_panel(s: dict) -> str:
     for i in s["ideas"]:
         rows.append('<div class="idea"><b>%s</b> &mdash; %s &middot; %s</div>'
                     % (_e(i["recipient"]), _e(i["gift"] or "(no gift named)"), _money(i["price"])))
-    body = "".join(rows) or '<p class="muted">Wish list clear - the elves salute you.</p>'
+    body = "".join(rows) or '<p class="muted">No open ideas. Everything is bought, wrapped or given.</p>'
     return """
 <section class="panel" id="ideas">
   <h2>Still just an idea (%d)</h2>
@@ -327,9 +333,15 @@ def _editor_panel(list_text: str) -> str:
     return """
 <section class="panel" id="editlist">
   <h2>Edit the list</h2>
-  <p class="muted" id="listhelp">One gift per line: <code>recipient,gift,price,status</code>
-     &middot; status <code>idea</code> | <code>bought</code> | <code>wrapped</code> | <code>given</code>
-     &middot; a <code># budget: 300</code> line sets the budget &middot; max 8 KB.</p>
+  <p class="muted" id="listhelp">One gift per line: <code>recipient,gift,price,status</code>.</p>
+  <details class="help">
+    <summary>How do I format gift-list.csv?</summary>
+    <p>One gift per line: <code>recipient,gift,price,status</code>.</p>
+    <p>Status: <code>idea</code>, <code>bought</code>, <code>wrapped</code> or <code>given</code>.</p>
+    <p>Everything except <code>idea</code> counts as spent.</p>
+    <p>Set the budget with a line like <code># budget: 300</code>.</p>
+    <p>Prices may include <code>$</code> and commas. Max 8 KB, 500 rows.</p>
+  </details>
   <label for="listtext"><b>data/gift-list.csv on the Sprite</b></label>
   <textarea id="listtext" rows="12" maxlength="8192" spellcheck="false"
     autocomplete="off" aria-describedby="listhelp listmsg">%s</textarea>
@@ -376,11 +388,15 @@ def render(page: dict) -> str:
                   + _ideas_panel(preview) + '</div>')
         body = """
 <section class="panel" id="welcome">
-  <h2>No ledger yet. The elves are bored.</h2>
-  <p>Press <b>Summon the elves</b>: GiftLedger reads <b>data/gift-list.csv</b> on its Sprite
-     (edit it in the panel below), tallies the holiday damage, converts the totals to loonies
-     through a Custom API connector, and writes <b>gift-ledger.md</b> + <b>gift-ledger.json</b>.</p>
-  <p class="muted">First run plants a starter gift-list.csv if there is none yet.</p>
+  <h2>No ledger yet. Let's change that.</h2>
+  <ol class="steps">
+    <li><b>Edit the CSV:</b> change a row in the list below.</li>
+    <li><b>Save the list:</b> your changes stick.</li>
+    <li><b>Summon the elves:</b> totals, cards and picks appear.</li>
+  </ol>
+  <p class="muted">First run plants a starter gift-list.csv if none exists.</p>
+  <p class="muted">Each run writes gift-ledger.md and gift-ledger.json.</p>
+  <p class="muted">Loonie lens converts totals via the Custom API connector.</p>
 </section>""" + ('<section class="panel"><h2>Sample preview</h2>%s<p class="muted">Sample data - '
                  'your own list replaces it after the first run.</p></section>' % pv if pv else "")
         headline = "No runs yet"
