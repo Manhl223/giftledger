@@ -40,8 +40,9 @@ Friend,Board game,32,idea
 - Statuses: `idea`, `bought`, `wrapped`, `given` (case-insensitive). Everything
   except `idea` counts as spent.
 - Prices may include `$` and thousands separators; the header row is optional.
-- The editor enforces the same rules: **8 KB max**, **500 rows max**, at least one
-  priced row (or a proper header). First run with no list plants the starter list.
+- The server enforces **8 KB max**, **500 rows max**, and at least one priced row
+  (or a proper header); the editor live-counts UTF-8 bytes and blocks saving over
+  8 KB. First run with no list plants the starter list.
 
 ---
 
@@ -76,6 +77,7 @@ Fly Sprites gateway  →  Custom API connector "open-er-api"  →  open.er-api.c
 | `/files/gift-ledger.md` | GET | The Markdown ledger |
 | `/files/gift-ledger.json` | GET | The JSON ledger |
 | `/healthz` | GET | `ok` |
+| `/favicon.ico` | GET | `204` (no content) |
 
 ---
 
@@ -90,8 +92,10 @@ Fly Sprites gateway  →  Custom API connector "open-er-api"  →  open.er-api.c
 - **No credentials on the Sprite.** The upstream requires no key; the gateway
   still proxies every call and enforces the connector policy.
 - **Failure is graceful:** if the feed is unreachable, the last cached rate is
-  kept and labelled "cached - connector unreachable last run"; with no cache
-  the CAD lines are omitted and the ledger is still written in USD.
+  kept and labelled "cached" (dashboard: "cached - connector unreachable last
+  run"; ledger: "cached rate - the exchange-rate connector was unreachable on
+  the last run"); with no cache the CAD lines are omitted and the ledger is
+  still written in USD.
 - **The Loonie lens:** budget, spent and left are converted at that rate
   (`CA$ = USD × rate`); the ledger records the rate and its date so totals
   can be re-checked.
