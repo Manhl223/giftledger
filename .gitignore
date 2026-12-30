@@ -1,0 +1,20 @@
+# runtime state written on the Sprite
+state.json
+state.json.tmp
+state.json.*.tmp
+data/
+
+# local secrets - never commit
+.secrets/
+*.token
+.env
+.env.*
+
+# python noise
+__pycache__/
+*.pyc
+.venv/
+
+# OS noise
+.DS_Store
+Thumbs.db
